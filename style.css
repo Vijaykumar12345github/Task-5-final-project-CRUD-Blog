@@ -1,4 +1,6 @@
-body{ font-family: Arial, sans-serif; margin:20px;}
-nav a{ margin-right:10px; }
-table{ border-collapse: collapse; }
-table td, table th{ padding:8px; }
+.container { max-width: 900px; }
+.pagination { margin-top:18px; }
+.page-item.active .page-link { background:#0d6efd; border-color:#0d6efd; color:#fff; }
+.form-control:focus { box-shadow:none; border-color:#0d6efd; }
+.btn-outline-danger { margin-left:6px; }
+.small, .text-muted.small { font-size:.9rem; color:#666; }
