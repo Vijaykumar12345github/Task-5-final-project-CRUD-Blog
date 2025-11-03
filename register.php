@@ -4,7 +4,6 @@ require_once __DIR__ . '/functions.php';
 
 $errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Rate limit registration attempts per IP
     $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
     if (!checkRateLimit('reg_'.$ip, 10, 60)) {
         $errors[] = 'Too many registration attempts. Try again later.';
@@ -14,46 +13,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = $_POST['password'] ?? '';
     $role = $_POST['role'] ?? 'user';
 
-    // Validate role input
-    if (!in_array($role, ['admin', 'user', 'other'])) {
-        $role = 'user';
-    }
-
-    // Validate username
-    if (strlen($username) < 3) $errors[] = 'Username must be at least 3 characters.';
+    // Validation rules
+    if (strlen($username) < 3) $errors[] = 'Username must be at least 3 characters long.';
     if (!preg_match('/^[A-Za-z0-9_\.@-]+$/', $username)) $errors[] = 'Username contains invalid characters.';
 
-    // Strong password validation
-    if (strlen($password) < 8) {
-        $errors[] = 'Password must be at least 8 characters long.';
-    }
-    if (!preg_match('/[A-Z]/', $password)) {
+    // Password validation
+    if (strlen($password) < 8)
+        $errors[] = 'Password must be at least 8 characters.';
+    if (!preg_match('/[A-Z]/', $password))
         $errors[] = 'Password must contain at least one uppercase letter.';
-    }
-    if (!preg_match('/[a-z]/', $password)) {
+    if (!preg_match('/[a-z]/', $password))
         $errors[] = 'Password must contain at least one lowercase letter.';
-    }
-    if (!preg_match('/[0-9]/', $password)) {
+    if (!preg_match('/[0-9]/', $password))
         $errors[] = 'Password must contain at least one number.';
-    }
-    if (!preg_match('/[\W_]/', $password)) {
-        $errors[] = 'Password must contain at least one special character.';
-    }
+    if (!preg_match('/[@$!%*?&]/', $password))
+        $errors[] = 'Password must contain at least one special symbol (@$!%*?&).';
 
     if (!verify_csrf($_POST['csrf_token'] ?? '')) $errors[] = 'Invalid CSRF token.';
 
-    // Check if username already exists
     if (!$errors) {
         $stmt = $mysqli->prepare("SELECT id FROM users WHERE username = ? LIMIT 1");
         $stmt->bind_param('s', $username);
         $stmt->execute();
         if ($stmt->get_result()->fetch_assoc()) {
-            $errors[] = 'Username taken.';
+            $errors[] = 'Username already exists.';
         }
         $stmt->close();
     }
 
-    // Insert user if no errors
     if (!$errors) {
         $hash = password_hash($password, PASSWORD_DEFAULT);
         $ins = $mysqli->prepare("INSERT INTO users (username, password, role) VALUES (?, ?, ?)");
@@ -63,38 +50,106 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: index.php');
             exit;
         } else {
-            $errors[] = 'Database error occurred.';
+            $errors[] = 'Database error.';
         }
         $ins->close();
     }
 }
-
 require_once __DIR__ . '/header.php';
 ?>
-<h2>Register</h2>
+
+<!-- 🌈 Stylish Registration Form -->
+<style>
+body {
+    background: linear-gradient(to right, #11998e, #38ef7d);
+    font-family: 'Poppins', sans-serif;
+}
+.register-box {
+    max-width: 380px;
+    margin: 80px auto;
+    background: #fff;
+    padding: 30px;
+    border-radius: 15px;
+    box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+}
+.register-box h2 {
+    text-align: center;
+    margin-bottom: 20px;
+    font-weight: 600;
+    color: #333;
+}
+.register-box input, .register-box select {
+    width: 100%;
+    padding: 10px;
+    margin-bottom: 10px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+}
+.btn {
+    width: 100%;
+    background: #11998e;
+    color: white;
+    padding: 10px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+.btn:hover {
+    background: #0d776d;
+}
+.error {
+    color: red;
+    font-size: 14px;
+}
+.password-hint {
+    font-size: 13px;
+    color: #555;
+    margin-top: -5px;
+}
+</style>
+
+<div class="register-box">
+<h2>Register Account</h2>
 <?php foreach($errors as $err): ?>
-<div class="alert alert-danger"><?= e($err) ?></div>
+    <div class="error"><?= e($err) ?></div>
 <?php endforeach; ?>
 
 <form method="post">
-  <?= csrf_field() ?>
-  <div class="mb-3">
-    <label class="form-label">Username</label>
-    <input class="form-control" type="text" name="username" value="<?= e($_POST['username'] ?? '') ?>">
-  </div>
-  <div class="mb-3">
-    <label class="form-label">Password</label>
-    <input class="form-control" type="password" name="password" placeholder="At least 8 chars, 1 uppercase, 1 special char">
-  </div>
-  <div class="mb-3">
-    <label class="form-label">Select Role</label>
-    <select class="form-control" name="role">
-      <option value="user" <?= (($_POST['role'] ?? '') == 'user') ? 'selected' : '' ?>>User</option>
-      <option value="admin" <?= (($_POST['role'] ?? '') == 'admin') ? 'selected' : '' ?>>Admin</option>
-      <option value="other" <?= (($_POST['role'] ?? '') == 'other') ? 'selected' : '' ?>>Other</option>
+    <?= csrf_field() ?>
+    <label>Username</label>
+    <input type="text" name="username" value="<?= e($_POST['username'] ?? '') ?>" required>
+
+    <label>Password</label>
+    <input type="password" name="password" id="password" required>
+    <div class="password-hint" id="passwordHint">
+        Must include uppercase, lowercase, number & symbol (@$!%*?&), min 8 chars.
+    </div>
+
+    <label>Role</label>
+    <select name="role">
+        <option value="user">User</option>
+        <option value="admin">Admin</option>
+        <option value="other">Other</option>
     </select>
-  </div>
-  <button class="btn btn-primary" type="submit">Register</button>
+
+    <button class="btn" type="submit">Register</button>
 </form>
+<p style="text-align:center;margin-top:10px;">Already registered? <a href="login.php">Login</a></p>
+</div>
+
+<script>
+// Client-side password validation
+document.getElementById('password').addEventListener('input', function() {
+    const p = this.value;
+    let msg = '';
+    if (p.length < 8) msg += 'Min 8 chars. ';
+    if (!/[A-Z]/.test(p)) msg += 'Add uppercase. ';
+    if (!/[a-z]/.test(p)) msg += 'Add lowercase. ';
+    if (!/[0-9]/.test(p)) msg += 'Add number. ';
+    if (!/[@$!%*?&]/.test(p)) msg += 'Add symbol. ';
+    document.getElementById('passwordHint').textContent = msg || 'Strong password ✅';
+});
+</script>
 
 <?php require_once __DIR__ . '/footer.php'; ?>

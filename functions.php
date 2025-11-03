@@ -26,7 +26,6 @@ function currentUser() {
     return $user;
 }
 
-// Role helpers
 function userHasRole($required) {
     $user = currentUser();
     if (!$user) return false;

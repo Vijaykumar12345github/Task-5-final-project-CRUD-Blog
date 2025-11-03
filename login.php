@@ -10,7 +10,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $username = trim($_POST['username'] ?? '');
         $password = $_POST['password'] ?? '';
 
-        // Rate-limit failed logins per IP
         $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
         if (!checkRateLimit('login_'.$ip, 20, 60)) {
             $errors[] = 'Too many login attempts. Try again later.';
@@ -22,20 +21,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute();
             $user = $stmt->get_result()->fetch_assoc();
             $stmt->close();
-           if ($user && password_verify($password, $user['password'])) {
-    // successful login
-    session_regenerate_id(true);
-    $_SESSION['user_id'] = $user['id'];
-    $_SESSION['role'] = $user['role']; // store role in session
 
-    if ($user['role'] === 'admin') {
-        header('Location: admin_dashboard.php'); // redirect admin to admin panel
-    } else {
-        header('Location: index.php'); // normal user
-    }
-    exit;
-}
- else {
+            if ($user && password_verify($password, $user['password'])) {
+                session_regenerate_id(true);
+                $_SESSION['user_id'] = $user['id'];
+                $_SESSION['role'] = $user['role'] ?? 'user';
+
+                if ($user['role'] === 'admin') {
+                    header('Location: admin_dashboard.php');
+                } else {
+                    header('Location: index.php');
+                }
+                exit;
+            } else {
                 $errors[] = 'Invalid username or password.';
             }
         }
